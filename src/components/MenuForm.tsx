@@ -18,11 +18,11 @@ export default function MenuForm({ onSubmit, isLoading }: MenuFormProps) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!restaurantName.trim() || !rawMenuText.trim()) return;
+    if (!restaurantName.trim()) return;
     onSubmit({ restaurantName, locationOrVibe, rawMenuText });
   }
 
-  const isDisabled = isLoading || !restaurantName.trim() || !rawMenuText.trim();
+  const isDisabled = isLoading || !restaurantName.trim();
 
   return (
     <section
@@ -84,9 +84,9 @@ export default function MenuForm({ onSubmit, isLoading }: MenuFormProps) {
         {/* Raw Menu Text */}
         <div className="space-y-1.5">
           <label htmlFor="raw-menu-text" className="block text-xs font-medium text-zinc-400">
-            Menu Text <span className="text-red-400">*</span>
+            Menu Text
             <span className="ml-1.5 text-zinc-600 font-normal">
-              (paste from website, screenshot OCR, or type manually)
+              (required for new restaurants — leave blank to reload a cached one)
             </span>
           </label>
           <textarea

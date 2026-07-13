@@ -41,15 +41,6 @@ export async function POST(request: Request) {
     if (!trimmedName) {
       return Response.json({ error: 'restaurantName is required.' }, { status: 400 });
     }
-    if (!trimmedMenu) {
-      return Response.json({ error: 'rawMenuText is required.' }, { status: 400 });
-    }
-    if (trimmedMenu.length < 20) {
-      return Response.json(
-        { error: 'rawMenuText is too short. Please paste at least a few menu items.' },
-        { status: 400 },
-      );
-    }
 
     // ── Supabase client ────────────────────────────────────────────────────
     const supabase = createServerSupabaseClient();
@@ -90,7 +81,18 @@ export async function POST(request: Request) {
       return Response.json({ items: cachedItems as MenuItem[], cached: true });
     }
 
-    // ── CACHE MISS — call Gemini ───────────────────────────────────────────
+    // ── CACHE MISS — rawMenuText is required from this point forward ─────────
+    if (!trimmedMenu) {
+      return Response.json({ error: 'rawMenuText is required for new restaurants.' }, { status: 400 });
+    }
+    if (trimmedMenu.length < 20) {
+      return Response.json(
+        { error: 'rawMenuText is too short. Please paste at least a few menu items.' },
+        { status: 400 },
+      );
+    }
+
+    // ── Call Gemini ────────────────────────────────────────────────────────
     const geminiApiKey = process.env.GEMINI_API_KEY;
     if (!geminiApiKey || geminiApiKey === 'YOUR_GEMINI_API_KEY_HERE') {
       return Response.json(
