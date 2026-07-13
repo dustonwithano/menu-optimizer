@@ -4,6 +4,8 @@ import {
   MENU_SYSTEM_PROMPT,
   buildMenuUserPrompt,
   RESPONSE_SCHEMA,
+  VALID_DISH_TYPES,
+  VALID_MEAL_TIMES,
 } from '@/config/prompts';
 import type { MenuItem } from '@/lib/types';
 
@@ -17,7 +19,12 @@ interface GeminiMenuItem {
   estimated_carbs: number | string;
   estimated_fat: number | string;
   estimation_rationale?: string;
+  dish_type?: string;
+  meal_time?: string[];
 }
+
+const VALID_DISH_TYPES_SET = new Set<string>(VALID_DISH_TYPES);
+const VALID_MEAL_TIMES_SET = new Set<string>(VALID_MEAL_TIMES);
 
 export async function POST(request: Request) {
   try {
@@ -46,8 +53,8 @@ export async function POST(request: Request) {
     const supabase = createServerSupabaseClient();
 
     // ── Cache-hit check (ILIKE = case-insensitive) ─────────────────────────
-    // Protocol: if the restaurant is already in the DB, return stored items
-    // immediately — zero Gemini API calls consumed.
+    // If the restaurant is already in the DB, return stored items immediately
+    // — zero Gemini API calls consumed.
     const { data: existingRestaurant, error: lookupError } = await supabase
       .from('restaurants')
       .select('id')
@@ -81,9 +88,12 @@ export async function POST(request: Request) {
       return Response.json({ items: cachedItems as MenuItem[], cached: true });
     }
 
-    // ── CACHE MISS — rawMenuText is required from this point forward ─────────
+    // ── CACHE MISS — rawMenuText is required from this point forward ───────
     if (!trimmedMenu) {
-      return Response.json({ error: 'rawMenuText is required for new restaurants.' }, { status: 400 });
+      return Response.json(
+        { error: 'rawMenuText is required for new restaurants.' },
+        { status: 400 },
+      );
     }
     if (trimmedMenu.length < 20) {
       return Response.json(
@@ -126,7 +136,6 @@ export async function POST(request: Request) {
     let parsedItems: GeminiMenuItem[];
     try {
       const parsed = JSON.parse(rawText) as { items?: GeminiMenuItem[] } | GeminiMenuItem[];
-      // Handle both {items:[...]} and [...] top-level shapes defensively
       parsedItems = Array.isArray(parsed)
         ? (parsed as GeminiMenuItem[])
         : ((parsed as { items?: GeminiMenuItem[] }).items ?? []);
@@ -151,10 +160,7 @@ export async function POST(request: Request) {
     // ── Persist restaurant ─────────────────────────────────────────────────
     const { data: newRestaurant, error: insertRestaurantError } = await supabase
       .from('restaurants')
-      .insert({
-        name: trimmedName,
-        location_or_vibe: trimmedVibe || null,
-      })
+      .insert({ name: trimmedName, location_or_vibe: trimmedVibe || null })
       .select('id')
       .single();
 
@@ -167,17 +173,34 @@ export async function POST(request: Request) {
     }
 
     // ── Sanitize & bulk-insert menu items ──────────────────────────────────
-    const itemsPayload = parsedItems.map((item) => ({
-      restaurant_id: newRestaurant.id,
-      name: String(item.name ?? 'Unknown Item').slice(0, 255),
-      description: item.description ? String(item.description).slice(0, 1000) : null,
-      price: Math.max(0, Number(item.price) || 0),
-      estimated_calories: Math.max(0, Math.round(Number(item.estimated_calories) || 0)),
-      estimated_protein: Math.max(0, Math.round(Number(item.estimated_protein) || 0)),
-      estimated_carbs: Math.max(0, Math.round(Number(item.estimated_carbs) || 0)),
-      estimated_fat: Math.max(0, Math.round(Number(item.estimated_fat) || 0)),
-      estimation_rationale: String(item.estimation_rationale ?? '').slice(0, 1000),
-    }));
+    const itemsPayload = parsedItems.map((item) => {
+      // Sanitize dish_type — fall back to 'other' if Gemini returns invalid value
+      const rawDishType = String(item.dish_type ?? '').toLowerCase().trim();
+      const dish_type = VALID_DISH_TYPES_SET.has(rawDishType) ? rawDishType : 'other';
+
+      // Sanitize meal_time — keep only valid values; fall back to all three
+      const rawMealTimes = Array.isArray(item.meal_time) ? item.meal_time : [];
+      const cleanedMealTimes = rawMealTimes
+        .map((t) => String(t).toLowerCase().trim())
+        .filter((t) => VALID_MEAL_TIMES_SET.has(t));
+      const meal_time = cleanedMealTimes.length > 0
+        ? cleanedMealTimes
+        : ['breakfast', 'lunch', 'dinner'];
+
+      return {
+        restaurant_id: newRestaurant.id,
+        name: String(item.name ?? 'Unknown Item').slice(0, 255),
+        description: item.description ? String(item.description).slice(0, 1000) : null,
+        price: Math.max(0, Number(item.price) || 0),
+        estimated_calories: Math.max(0, Math.round(Number(item.estimated_calories) || 0)),
+        estimated_protein: Math.max(0, Math.round(Number(item.estimated_protein) || 0)),
+        estimated_carbs: Math.max(0, Math.round(Number(item.estimated_carbs) || 0)),
+        estimated_fat: Math.max(0, Math.round(Number(item.estimated_fat) || 0)),
+        estimation_rationale: String(item.estimation_rationale ?? '').slice(0, 1000),
+        dish_type,
+        meal_time,
+      };
+    });
 
     const { data: insertedItems, error: insertItemsError } = await supabase
       .from('menu_items')

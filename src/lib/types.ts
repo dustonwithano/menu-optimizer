@@ -20,6 +20,8 @@ export interface MenuItem {
   estimated_carbs: number;
   estimated_fat: number;
   estimation_rationale: string;
+  dish_type: string;
+  meal_time: string[];
   created_at: string;
 }
 
@@ -31,6 +33,26 @@ export interface Targets {
   minProtein: number;
   /** Budget ceiling — items must cost ≤ this dollar amount. */
   maxBudget: number;
+}
+
+/** Active category filter state. Empty array = show all. */
+export interface CategoryFilters {
+  dishTypes: string[];
+  mealTimes: string[];
+}
+
+/** A single item in the meal builder with a quantity counter. */
+export interface MealItem {
+  menuItem: MenuItem;
+  quantity: number;
+}
+
+/** Shape returned by GET /api/restaurants */
+export interface SavedRestaurant {
+  id: string;
+  name: string;
+  location_or_vibe: string | null;
+  item_count: number;
 }
 
 export interface ProcessMenuResponse {
