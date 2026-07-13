@@ -1,26 +1,121 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* =============================================================================
+   Base — hardcode dark palette immediately so there is zero FOUC.
+   The <html> background-color in layout.tsx also sets this server-side,
+   but this CSS rule fires as soon as the stylesheet parses.
+   ============================================================================= */
+html,
+body {
+  background-color: #09090b; /* zinc-950 */
+  color: #ffffff;
+  min-height: 100%;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* =============================================================================
+   Custom scrollbar — dark-themed
+   ============================================================================= */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #18181b; /* zinc-900 */
+}
+::-webkit-scrollbar-thumb {
+  background: #3f3f46; /* zinc-700 */
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b; /* zinc-600 */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* =============================================================================
+   Range slider — fully custom so it looks correct on all browsers.
+   Native styling is browser-inconsistent; this gives us a uniform dark thumb.
+   ============================================================================= */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+}
+
+/* Track */
+input[type="range"]::-webkit-slider-runnable-track {
+  background: #3f3f46; /* zinc-700 */
+  border-radius: 9999px;
+  height: 6px;
+}
+input[type="range"]::-moz-range-track {
+  background: #3f3f46;
+  border-radius: 9999px;
+  height: 6px;
+}
+
+/* Thumb */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #10b981; /* emerald-500 */
+  border-radius: 9999px;
+  height: 20px;
+  width: 20px;
+  margin-top: -7px;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+input[type="range"]:hover::-webkit-slider-thumb,
+input[type="range"]:focus::-webkit-slider-thumb {
+  background: #34d399; /* emerald-400 */
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.2);
+}
+input[type="range"]::-moz-range-thumb {
+  background: #10b981;
+  border: none;
+  border-radius: 9999px;
+  height: 20px;
+  width: 20px;
+  cursor: pointer;
+}
+
+/* =============================================================================
+   Optimal card glow animation
+   Applied via className="optimal-glow" on the MenuItemCard when all 3 criteria pass.
+   ============================================================================= */
+@keyframes optimalPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(16, 185, 129, 0.5),
+      0 0 14px 1px rgba(16, 185, 129, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(52, 211, 153, 0.7),
+      0 0 22px 3px rgba(52, 211, 153, 0.22);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.optimal-glow {
+  animation: optimalPulse 2.8s ease-in-out infinite;
+}
+
+/* =============================================================================
+   Loading spinner
+   ============================================================================= */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #10b981;
+  border-radius: 9999px;
+  animation: spin 0.7s linear infinite;
 }

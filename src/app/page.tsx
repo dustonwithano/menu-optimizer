@@ -1,65 +1,138 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import MenuForm from '@/components/MenuForm';
+import TargetsBar from '@/components/TargetsBar';
+import MenuResults from '@/components/MenuResults';
+import type { MenuItem, Targets, ProcessMenuResponse, ProcessMenuErrorResponse } from '@/lib/types';
+
+const DEFAULT_TARGETS: Targets = {
+  maxCalories: 800,
+  minProtein: 30,
+  maxBudget: 20,
+};
 
 export default function Home() {
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [targets, setTargets] = useState<Targets>(DEFAULT_TARGETS);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isCached, setIsCached] = useState<boolean | null>(null);
+  const [activeRestaurantName, setActiveRestaurantName] = useState('');
+
+  async function handleProcessMenu(data: {
+    restaurantName: string;
+    locationOrVibe: string;
+    rawMenuText: string;
+  }) {
+    setIsLoading(true);
+    setError(null);
+    // Keep previous results visible while loading to avoid layout shift
+    // (they will be replaced on success)
+
+    try {
+      const res = await fetch('/api/process-menu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({
+          error: `HTTP ${res.status} — ${res.statusText}`,
+        }))) as ProcessMenuErrorResponse;
+        throw new Error(errBody.error ?? `HTTP ${res.status}`);
+      }
+
+      const result = (await res.json()) as ProcessMenuResponse;
+
+      setItems(result.items);
+      setIsCached(result.cached);
+      setActiveRestaurantName(data.restaurantName);
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
+      // Do not wipe existing items on error — user can tweak inputs and retry
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  const hasResults = items.length > 0;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen pb-20" style={{ backgroundColor: '#09090b' }}>
+      {/* ── Sticky header ──────────────────────────────────────────────────── */}
+      <header
+        className="sticky top-0 z-20 border-b border-zinc-800 px-5 py-4"
+        style={{ backgroundColor: 'rgba(9,9,11,0.92)', backdropFilter: 'blur(10px)' }}
+      >
+        <div className="max-w-lg mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-lg font-bold text-white tracking-tight leading-none">
+              Menu<span className="text-emerald-400">Optimizer</span>
+            </h1>
+            <p className="text-[11px] text-zinc-600 mt-0.5">
+              AI macro &amp; cost analysis for restaurants
+            </p>
+          </div>
+
+          {/* Live indicator when results are loaded */}
+          {hasResults && !isLoading && (
+            <div className="flex items-center gap-1.5 text-xs text-emerald-400">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live
+            </div>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </header>
+
+      {/* ── Main content ───────────────────────────────────────────────────── */}
+      <div className="max-w-lg mx-auto px-4 pt-5 space-y-4">
+        {/* Input form */}
+        <MenuForm onSubmit={handleProcessMenu} isLoading={isLoading} />
+
+        {/* Error banner */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-800/60 bg-red-950/30 px-5 py-4"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            <p className="text-sm font-semibold text-red-400">Something went wrong</p>
+            <p className="text-sm text-red-300/80 mt-1 leading-relaxed">{error}</p>
+          </div>
+        )}
+
+        {/* Results section — shown once we have items */}
+        {hasResults && (
+          <>
+            {/* Targets sliders */}
+            <TargetsBar targets={targets} onChange={setTargets} />
+
+            {/* Results with live filter engine */}
+            <MenuResults
+              items={items}
+              targets={targets}
+              isCached={isCached}
+              restaurantName={activeRestaurantName}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </>
+        )}
+
+        {/* Empty state hint — shown before first submission */}
+        {!hasResults && !error && !isLoading && (
+          <div className="rounded-2xl border border-dashed border-zinc-800 px-5 py-10 text-center">
+            <p className="text-2xl mb-3" aria-hidden="true">🍽️</p>
+            <p className="text-sm font-medium text-zinc-400">
+              Paste any restaurant menu above to get started
+            </p>
+            <p className="text-xs text-zinc-700 mt-2 leading-relaxed max-w-xs mx-auto">
+              Works with any format — screenshot text, website copy, or hand-typed items.
+              Processed menus are cached so you only use AI credits once per restaurant.
+            </p>
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
